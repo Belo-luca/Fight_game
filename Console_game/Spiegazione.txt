@@ -1,0 +1,352 @@
+Certo! Questo codice è un gioco di combattimento testuale in cui un giocatore umano combatte contro un avversario controllato dal computer. Il gioco è basato su ASCII art e utilizza la console per visualizzare lo stato del combattimento. Di seguito è riportata una spiegazione riga per riga del codice:
+
+### 1. **Dichiarazione degli spazi dei nomi (Namespaces)**
+   ```csharp
+   using System;
+   using System.Diagnostics;
+   using System.Drawing;
+   using System.Threading;
+   using static Program.Action;
+   ```
+   - **`System`**: Contiene classi fondamentali e classi di base che definiscono tipi di dati comunemente usati, eventi, interfacce, attributi e gestione delle eccezioni.
+   - **`System.Diagnostics`**: Fornisce classi per interagire con processi di sistema, eventi e contatori di prestazioni.
+   - **`System.Drawing`**: Fornisce accesso alla funzionalità di grafica GDI+ di base.
+   - **`System.Threading`**: Fornisce classi e interfacce che consentono la programmazione multithread.
+   - **`using static Program.Action`**: Importa i membri statici dell'enum `Action` dalla classe `Program`.
+
+### 2. **Dichiarazione della classe `Program`**
+   ```csharp
+   class Program
+   ```
+   - La classe principale che contiene il metodo `Main` e tutte le altre funzionalità del gioco.
+
+### 3. **Dichiarazione delle variabili statiche**
+   ```csharp
+   static readonly int height = Console.WindowHeight;
+   static readonly int width = Console.WindowWidth;
+   static readonly int barWidth = (width - 9) / 2;
+   const int Y = 6;
+   ```
+   - **`height` e `width`**: Memorizzano l'altezza e la larghezza della finestra della console.
+   - **`barWidth`**: Calcola la larghezza delle barre di salute e energia.
+   - **`Y`**: Costante che definisce la posizione verticale dei personaggi nella console.
+
+### 4. **Dichiarazione delle costanti temporali**
+   ```csharp
+   static readonly TimeSpan sleep = TimeSpan.FromMilliseconds(10);
+   static readonly TimeSpan timeSpanIdle = TimeSpan.FromMilliseconds(400);
+   static readonly TimeSpan timeSpanPunch = TimeSpan.FromMilliseconds(100);
+   static readonly TimeSpan timeSpanBlock = TimeSpan.FromMilliseconds(800);
+   static readonly TimeSpan timeSpanJumpKick = TimeSpan.FromMilliseconds(100);
+   static readonly TimeSpan timeSpanOwned = TimeSpan.FromMilliseconds(30);
+   static readonly TimeSpan timeSpanGround = TimeSpan.FromMilliseconds(600);
+   static readonly TimeSpan timeSpanGetUp = TimeSpan.FromMilliseconds(80);
+   ```
+   - Queste costanti definiscono i tempi di durata delle varie animazioni e azioni nel gioco.
+
+### 5. **Dichiarazione dell'enum `Action`**
+   ```csharp
+   internal enum Action
+   {
+       Idle = 0,
+       Punch = 1,
+       Block = 2,
+       JumpKick = 3,
+       Owned = 4,
+       Ground = 5,
+       GetUp = 6,
+       victoryReal = 7,
+   }
+   ```
+   - Questo enum definisce le diverse azioni che i personaggi possono compiere durante il combattimento.
+
+### 6. **Dichiarazione della classe `Fighter`**
+   ```csharp
+   class Fighter
+   {
+       public Action Action = Idle;
+       public int Frame = 0;
+       public int Position;
+       public Stopwatch Stopwatch = new();
+       public int MaxEnergy = 100;
+       public int Energy = 80;
+       public int MaxHealth = 10;
+       public int Health = 10;
+       public string[] IdleAnimation;
+       public string[] PunchAnimation;
+       public string[] BlockAnimation;
+       public string[] JumpKickAnimation;
+       public string[] OwnedAnimation;
+       public string[] GroundAnimation;
+       public string[] GetUpAnimation;
+
+       public Fighter(int position, string[] idleAnimation, string[] punchAnimation, string[] blockAnimation, string[] jumpKickAnimation, string[] ownedAnimation, string[] groundAnimation, string[] getUpAnimation)
+       {
+           Position = position;
+           IdleAnimation = idleAnimation;
+           PunchAnimation = punchAnimation;
+           BlockAnimation = blockAnimation;
+           JumpKickAnimation = jumpKickAnimation;
+           OwnedAnimation = ownedAnimation;
+           GroundAnimation = groundAnimation;
+           GetUpAnimation = getUpAnimation;
+       }
+   }
+   ```
+   - **`Fighter`**: Rappresenta un combattente con proprietà come azione corrente, frame dell'animazione, posizione, energia, salute e animazioni per ogni azione.
+
+### 7. **Metodo `Main`**
+   ```csharp
+   static void Main()
+   ```
+   - Il punto di ingresso del programma.
+
+### 8. **Inizializzazione del gioco**
+   ```csharp
+   var currentColor = Console.ForegroundColor;
+   Console.WriteLine("Oh mio sir. Un'altra persona alla corte del grande Astolfo che pensa di sconfiggere Larkin. \n Quest'oggi dovrai sfidarti contro il grande Larkin, il più grande cavaliere che sia mai esistito. Sei stato molto coraggioso ad affrontarlo, quando sei pronto scrivi 'Sì'. \n In ogni caso che la fortuna sia con te. \n Quindi sei pronto?");
+   string risposta = Console.ReadLine();
+   if (risposta != "Sì")
+   {
+       Console.WriteLine("Non sei pronto? Per mille dobloni, torna quando lo sarai");
+       return;
+   }
+   Console.WriteLine("Non ho sentito bene, la vecchiaia si fa sentire. Sei pronto?");
+   string risposta1 = Console.ReadLine();
+   if (risposta1 != "Sì")
+   {
+       Console.WriteLine("Non sei pronto? Per mille dobloni, torna quando lo sarai");
+       return;
+   }
+   Console.Clear();
+   Console.CursorVisible = false;
+   ```
+   - Viene chiesto al giocatore se è pronto a iniziare il combattimento. Se la risposta non è "Sì", il programma termina.
+
+### 9. **Creazione dei combattenti**
+   ```csharp
+   Fighter player = new(
+       position: width / 3,
+       idleAnimation: Ascii.Player.IdleAnimation,
+       punchAnimation: Ascii.Player.PunchAnimation,
+       blockAnimation: Ascii.Player.BlockAnimation,
+       jumpKickAnimation: Ascii.Player.JumpKickAnimation,
+       ownedAnimation: Ascii.Player.OwnedAnimation,
+       groundAnimation: Ascii.Player.GroundAnimation,
+       getUpAnimation: Ascii.Player.GetUpAnimation);
+
+   Fighter enemy = new(
+       position: (width / 3) * 2,
+       idleAnimation: Ascii.Enemy.IdleAnimation,
+       punchAnimation: Ascii.Enemy.PunchAnimation,
+       blockAnimation: Ascii.Enemy.BlockAnimation,
+       jumpKickAnimation: Ascii.Enemy.JumpKickAnimation,
+       ownedAnimation: Ascii.Enemy.OwnedAnimation,
+       groundAnimation: Ascii.Enemy.GroundAnimation,
+       getUpAnimation: Ascii.Enemy.GetUpAnimation);
+   ```
+   - Vengono creati due oggetti `Fighter`: uno per il giocatore e uno per il nemico, con le rispettive animazioni.
+
+### 10. **Inizializzazione del timer e rendering iniziale**
+   ```csharp
+   player.Stopwatch.Restart();
+   enemy.Stopwatch.Restart();
+   Console.SetCursorPosition(player.Position, Y);
+   Render(Ascii.Player.IdleAnimation[player.Frame]);
+   Console.SetCursorPosition(enemy.Position, Y);
+   Render(Ascii.Enemy.IdleAnimation[enemy.Frame]);
+   ```
+   - Vengono avviati i timer per i combattenti e vengono renderizzate le animazioni iniziali.
+
+### 11. **Disegno della barra di combattimento**
+   ```csharp
+   for (int i = 0; i < width - 30; i++)
+   {
+       Console.SetCursorPosition(0, Y + 6);
+       Console.ForegroundColor = ConsoleColor.Green;
+       Console.Write('_');
+       Console.ForegroundColor = currentColor;
+       if (i % 3 == 0)
+       {
+           Console.ForegroundColor = ConsoleColor.Green;
+           Console.Write('|');
+           Console.ForegroundColor = currentColor;
+       }
+   }
+   ```
+   - Viene disegnata una barra di combattimento nella console.
+
+### 12. **Visualizzazione dei comandi**
+   ```csharp
+   Console.Write("");
+   Console.WriteLine("S: Calcio del cavaliere esperto");
+   Console.WriteLine("D: Difesa del cavaliere saggio");
+   Console.WriteLine("F: Pugno del cavaliere violento");
+   ```
+   - Vengono mostrati i comandi disponibili per il giocatore.
+
+### 13. **Loop principale del gioco**
+   ```csharp
+   while (true)
+   ```
+   - Il ciclo principale del gioco che continua fino a quando uno dei combattenti non viene sconfitto.
+
+### 14. **Gestione del ridimensionamento della console**
+   ```csharp
+   if (Console.WindowHeight != height || Console.WindowWidth != width)
+   {
+       Console.Clear();
+       Console.Write("Volevi che si avvicinasse il nemico o allontanarti dal nemico? Questo non fa parte del codice dei cavalieri. Vattene!! \n \n");
+       return;
+   }
+   ```
+   - Se la finestra della console viene ridimensionata, il gioco termina.
+
+### 15. **Funzioni di supporto**
+   ```csharp
+   static void Trigger(Fighter fighter, Action action)
+   static void Move(Fighter fighter, int location)
+   ```
+   - **`Trigger`**: Avvia un'azione per un combattente.
+   - **`Move`**: Muove un combattente in una nuova posizione.
+
+### 16. **Gestione dell'input del giocatore**
+   ```csharp
+   if (Console.KeyAvailable)
+   {
+       switch (Console.ReadKey(true).Key)
+       {
+           case ConsoleKey.F:
+               if (player.Action is Idle)
+               {
+                   Trigger(player, Punch);
+                   skipPlayerUpdate = true;
+               }
+               break;
+           // Altri casi...
+       }
+   }
+   ```
+   - Gestisce l'input del giocatore per eseguire azioni come pugni, calci e difesa.
+
+### 17. **Intelligenza artificiale del nemico**
+   ```csharp
+   if (enemy.Action is Idle)
+   {
+       if (enemy.Position - player.Position <= 5 && Random.Shared.Next(10) is 0)
+       {
+           Trigger(enemy, Punch);
+           skipEnemyUpdate = true;
+       }
+       // Altri casi...
+   }
+   ```
+   - Gestisce le azioni del nemico in base alla posizione del giocatore e a scelte casuali.
+
+### 18. **Aggiornamento dello stato dei combattenti**
+   ```csharp
+   if (!skipPlayerUpdate)
+   {
+       Update(player);
+   }
+
+   if (!skipEnemyUpdate)
+   {
+       Update(enemy);
+   }
+   ```
+   - Aggiorna lo stato dei combattenti in base alle azioni correnti.
+
+### 19. **Funzione `Update`**
+   ```csharp
+   void Update(Fighter fighter)
+   ```
+   - Gestisce l'aggiornamento delle animazioni e delle azioni di un combattente.
+
+### 20. **Renderizzazione delle barre di salute e energia**
+   ```csharp
+   {
+       // player
+       char[] playerHealthBar = new char[barWidth];
+       int playerHealthBarLevel = (int)((player.Health / (float)player.MaxHealth) * barWidth);
+       for (int i = 0; i < barWidth; i++)
+       {
+           playerHealthBar[i] = i <= playerHealthBarLevel ? '█' : ' ';
+       }
+       // enemy
+       char[] enemyHealthBar = new char[barWidth];
+       int enemyHealthBarLevel = (int)((enemy.Health / (float)enemy.MaxHealth) * barWidth);
+       for (int i = 0; i < barWidth; i++)
+       {
+           enemyHealthBar[barWidth - i - 1] = i <= enemyHealthBarLevel ? '█' : ' ';
+       }
+       // render
+       string healthBars = " HP " + new string(playerHealthBar) + " " + new string(enemyHealthBar) + " HP ";
+       Console.SetCursorPosition(0, 1);
+       Console.Write(healthBars);
+   }
+   ```
+   - Renderizza le barre di salute e energia nella console.
+
+### 21. **Controllo delle condizioni di vittoria/sconfitta**
+   ```csharp
+   if (player.Health <= 0 && player.Action is Ground)
+   {
+       Console.Clear();
+       Console.SetCursorPosition(0, Y + 8);
+       Console.Write("Quì è morto un prode cavaliere che voluto sfidare i suoi limiti \n \n");
+       return;
+   }
+   if (enemy.Health <= 0 && enemy.Action is Ground)
+   {
+       Console.Clear();
+       Console.WriteLine("Inserisci il tuo grido di battaglia");
+       string grido = Console.ReadLine();
+       Console.Write("Complimenti mio prode cavaliere, hai sconfitto il grande Larkin.");
+       Console.WriteLine("Come ti chiami?");
+       string nome = Console.ReadLine();
+       Console.WriteLine("Vuole essere un mio cavaliere?");
+       string risposta2 = Console.ReadLine();
+       if (risposta2 == "Sì")
+       {
+           Console.WriteLine("Benvenuto mio regno " + nome);
+           return;
+       }
+       else
+       {
+           Console.WriteLine("Non vuoi essere mio cavaliere, beh in questo caso addio. Che dio sia con te");
+           return;
+       }
+   }
+   ```
+   - Controlla se uno dei combattenti è stato sconfitto e gestisce la fine del gioco.
+
+### 22. **Funzioni di rendering e cancellazione**
+   ```csharp
+   static void Render(string @string, bool renderSpace = false)
+   static void Erase(string @string)
+   ```
+   - **`Render`**: Renderizza una stringa nella console.
+   - **`Erase`**: Cancella una stringa dalla console.
+
+### 23. **Classe `Ascii`**
+   ```csharp
+   static class Ascii
+   ```
+   - Contiene le animazioni ASCII per il giocatore e il nemico.
+
+### 24. **Animazioni del giocatore e del nemico**
+   ```csharp
+   public static class Player
+   public static class Enemy
+   ```
+   - Contengono le animazioni ASCII per il giocatore e il nemico, rispettivamente.
+
+### 25. **Fine del programma**
+   ```csharp
+   Console.ReadLine();
+   ```
+   - Attende un input prima di terminare il programma.
+
+### Conclusione
+Questo codice è un esempio di un semplice gioco di combattimento testuale in cui il giocatore controlla un personaggio e combatte contro un avversario controllato dal computer. Il gioco utilizza ASCII art per rappresentare i personaggi e le loro azioni, e gestisce l'input del giocatore e l'IA del nemico per determinare il risultato del combattimento.
